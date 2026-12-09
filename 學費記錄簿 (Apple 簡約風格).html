@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>學費記錄簿</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* 使用 Apple 系統字體與 Inter */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Inter", sans-serif;
+            background-color: #F2F2F7; /* iOS 經典淺灰底色 */
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        /* 隱藏數字輸入框的上下箭頭 */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        /* iOS 玻璃擬態頂部導覽列 */
+        .ios-blur {
+            background-color: rgba(242, 242, 247, 0.8);
+            backdrop-filter: saturate(180%) blur(20px);
+            -webkit-backdrop-filter: saturate(180%) blur(20px);
+        }
+
+        /* 平滑過渡動畫 */
+        .segment-slider {
+            transition: transform 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        /* 列表項目進場動畫 */
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-slide-in {
+            animation: slideIn 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-[#1C1C1E] antialiased min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 (iOS Large Title 風格) -->
+    <header class="sticky top-0 z-30 ios-blur border-b border-gray-200/60 px-4 pt-3 pb-3">
+        <div class="max-w-md mx-auto flex justify-between items-center">
+            <div>
+                <p class="text-xs font-semibold text-[#8E8E93] uppercase tracking-wider" id="currentDateDisplay">載入中...</p>
+                <h1 class="text-2xl font-bold tracking-tight text-[#1C1C1E]">學費記錄</h1>
+            </div>
+            <!-- 匯出或清除按鈕 -->
+            <button onclick="openClearModal()" id="clearAllBtn" class="hidden text-sm font-medium text-[#FF3B30] active:opacity-60 px-2 py-1 rounded-lg transition-opacity">
+                清除全部
+            </button>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 max-w-md w-full mx-auto px-4 pt-4 pb-24 space-y-6">
+
+        <!-- 總覽統計卡片 (Apple Health / Wallet 風格) -->
+        <section class="grid grid-cols-3 gap-2.5">
+            <!-- 總支出 -->
+            <div class="bg-white rounded-2xl p-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex flex-col justify-between">
+                <div class="flex items-center space-x-1.5 text-[#8E8E93] mb-1">
+                    <i data-lucide="wallet" class="w-3.5 h-3.5 text-[#34C759]"></i>
+                    <span class="text-xs font-medium">總學費</span>
+                </div>
+                <div class="text-lg font-bold tracking-tight truncate" id="totalAmount">$0</div>
+            </div>
+            <!-- 學琴總計 -->
+            <div class="bg-white rounded-2xl p-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex flex-col justify-between">
+                <div class="flex items-center space-x-1.5 text-[#8E8E93] mb-1">
+                    <i data-lucide="music" class="w-3.5 h-3.5 text-[#007AFF]"></i>
+                    <span class="text-xs font-medium">學琴</span>
+                </div>
+                <div class="text-lg font-bold tracking-tight text-[#007AFF] truncate" id="pianoTotal">$0</div>
+            </div>
+            <!-- 學理總計 -->
+            <div class="bg-white rounded-2xl p-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex flex-col justify-between">
+                <div class="flex items-center space-x-1.5 text-[#8E8E93] mb-1">
+                    <i data-lucide="book-open" class="w-3.5 h-3.5 text-[#5856D6]"></i>
+                    <span class="text-xs font-medium">學理</span>
+                </div>
+                <div class="text-lg font-bold tracking-tight text-[#5856D6] truncate" id="theoryTotal">$0</div>
+            </div>
+        </section>
+
+        <!-- 輸入表單卡片 (iOS Inset Grouped List 風格) -->
+        <section class="bg-white rounded-2xl p-4 shadow-[0_2px_12px_rgba(0,0,0,0.04)] space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-semibold text-[#8E8E93]">新增記錄</h2>
+                <span class="text-xs text-[#8E8E93] flex items-center gap-1">
+                    <i data-lucide="clock" class="w-3 h-3"></i> 自動記錄今日日期
+                </span>
+            </div>
+
+            <!-- 科目選擇器 (iOS Segmented Control) -->
+            <div class="relative bg-[#E5E5EA] p-1 rounded-xl grid grid-cols-2">
+                <!-- 滑動背景塊 -->
+                <div id="segmentBg" class="segment-slider absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] bg-white rounded-[9px] shadow-sm"></div>
+                
+                <button type="button" onclick="selectCategory('學琴')" id="btnPiano" class="relative z-10 py-2 text-sm font-semibold text-[#1C1C1E] flex items-center justify-center gap-1.5 transition-colors">
+                    <i data-lucide="music" class="w-4 h-4 text-[#007AFF]"></i>
+                    <span>學琴</span>
+                </button>
+                <button type="button" onclick="selectCategory('學理')" id="btnTheory" class="relative z-10 py-2 text-sm font-medium text-[#8E8E93] flex items-center justify-center gap-1.5 transition-colors">
+                    <i data-lucide="book-open" class="w-4 h-4 text-[#5856D6]"></i>
+                    <span>學理</span>
+                </button>
+            </div>
+
+            <!-- 金額輸入框 -->
+            <div class="relative flex items-center bg-[#F2F2F7] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#007AFF] transition-all">
+                <span class="text-2xl font-semibold text-[#8E8E93] mr-2">$</span>
+                <input type="number" id="amountInput" inputmode="decimal" placeholder="輸入學費金額" 
+                    class="w-full bg-transparent text-2xl font-bold text-[#1C1C1E] placeholder-[#C7C7CC] focus:outline-none">
+                <!-- 快速清除輸入按鈕 -->
+                <button type="button" onclick="clearInput()" id="clearInputBtn" class="hidden text-[#8E8E93] hover:text-[#1C1C1E] p-1">
+                    <i data-lucide="x-circle" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- 備註輸入 (選填，保持簡潔) -->
+            <div class="flex items-center bg-[#F2F2F7] rounded-xl px-4 py-2.5 focus-within:ring-2 focus-within:ring-[#007AFF] transition-all">
+                <i data-lucide="edit-3" class="w-4 h-4 text-[#8E8E93] mr-2.5"></i>
+                <input type="text" id="noteInput" placeholder="備註（選填，例如：10月份、4堂）" 
+                    class="w-full bg-transparent text-sm text-[#1C1C1E] placeholder-[#8E8E93] focus:outline-none">
+            </div>
+
+            <!-- 儲存按鈕 (Apple 經典藍色主按鈕) -->
+            <button type="button" onclick="addRecord()" 
+                class="w-full bg-[#007AFF] active:bg-[#0062CC] text-white font-semibold text-base py-3.5 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 active:scale-[0.99]">
+                <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                <span>記錄學費</span>
+            </button>
+        </section>
+
+        <!-- 歷史記錄列表區 -->
+        <section class="space-y-3">
+            <div class="flex items-center justify-between px-1">
+                <h2 class="text-base font-bold text-[#1C1C1E]">歷史記錄</h2>
+                <!-- 篩選標籤 -->
+                <div class="flex space-x-1 bg-[#E5E5EA]/70 p-0.5 rounded-lg text-xs font-medium">
+                    <button onclick="setFilter('全部')" id="filterAll" class="px-2.5 py-1 rounded-md bg-white text-[#1C1C1E] shadow-xs transition-all">全部</button>
+                    <button onclick="setFilter('學琴')" id="filterPiano" class="px-2.5 py-1 rounded-md text-[#8E8E93] transition-all">學琴</button>
+                    <button onclick="setFilter('學理')" id="filterTheory" class="px-2.5 py-1 rounded-md text-[#8E8E93] transition-all">學理</button>
+                </div>
+            </div>
+
+            <!-- 列表容器 -->
+            <div id="recordsList" class="bg-white rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.03)] divide-y divide-[#E5E5EA] overflow-hidden">
+                <!-- 動態生成內容 -->
+            </div>
+
+            <!-- 空狀態提示 -->
+            <div id="emptyState" class="hidden py-12 text-center space-y-2">
+                <div class="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto shadow-xs text-[#8E8E93]">
+                    <i data-lucide="receipt" class="w-6 h-6"></i>
+                </div>
+                <p class="text-sm font-medium text-[#8E8E93]">暫無學費記錄</p>
+                <p class="text-xs text-[#AEAEB2]">在上方輸入金額並點擊「記錄學費」</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- iOS 風格通知 Toast -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+        <div class="bg-[#1C1C1E]/90 backdrop-blur-md text-white px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 text-sm font-medium">
+            <i id="toastIcon" data-lucide="check-circle-2" class="w-4 h-4 text-[#34C759]"></i>
+            <span id="toastMessage">已成功記錄</span>
+        </div>
+    </div>
+
+    <!-- iOS 風格確認刪除彈窗 (Action Sheet / Alert) -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4 transition-opacity">
+        <div class="bg-white/95 backdrop-blur-xl w-full max-w-[270px] rounded-2xl overflow-hidden shadow-2xl text-center animate-slide-in">
+            <div class="p-5 space-y-1.5">
+                <h3 id="modalTitle" class="text-base font-bold text-[#1C1C1E]">確認刪除</h3>
+                <p id="modalDesc" class="text-xs text-[#8E8E93] leading-relaxed">確定要刪除這筆學費記錄嗎？此操作無法復原。</p>
+            </div>
+            <div class="grid grid-cols-2 border-t border-[#E5E5EA] divide-x divide-[#E5E5EA]">
+                <button onclick="closeModal()" class="py-3 text-sm font-medium text-[#007AFF] active:bg-gray-100 transition-colors">
+                    取消
+                </button>
+                <button id="modalConfirmBtn" class="py-3 text-sm font-bold text-[#FF3B30] active:bg-gray-100 transition-colors">
+                    刪除
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 初始化狀態變數
+        let selectedCategory = '學琴';
+        let currentFilter = '全部';
+        let records = [];
+
+        // 本地儲存鍵名
+        const STORAGE_KEY = 'apple_style_tuition_records_v1';
+
+        // 頁面載入時初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            updateHeaderDate();
+            loadRecords();
+            renderAll();
+
+            // 監聽輸入框變化以顯示清除按鈕
+            const amountInput = document.getElementById('amountInput');
+            const clearBtn = document.getElementById('clearInputBtn');
+            amountInput.addEventListener('input', () => {
+                if (amountInput.value.length > 0) {
+                    clearBtn.classList.remove('hidden');
+                } else {
+                    clearBtn.classList.add('hidden');
+                }
+            });
+
+            // 支援按 Enter 鍵直接新增
+            amountInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') addRecord();
+            });
+            document.getElementById('noteInput').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') addRecord();
+            });
+        });
+
+        // 顯示頂部今日日期
+        function updateHeaderDate() {
+            const now = new Date();
+            const options = { month: 'long', day: 'numeric', weekday: 'long' };
+            document.getElementById('currentDateDisplay').textContent = now.toLocaleDateString('zh-HK', options);
+        }
+
+        // 從 localStorage 載入資料
+        function loadRecords() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    records = JSON.parse(saved);
+                }
+            } catch (e) {
+                console.error('讀取記錄失敗:', e);
+                records = [];
+            }
+        }
+
+        // 儲存資料至 localStorage
+        function saveRecords() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            } catch (e) {
+                console.error('儲存記錄失敗:', e);
+            }
+        }
+
+        // 切換「學琴」或「學理」
+        function selectCategory(category) {
+            selectedCategory = category;
+            const segmentBg = document.getElementById('segmentBg');
+            const btnPiano = document.getElementById('btnPiano');
+            const btnTheory = document.getElementById('btnTheory');
+
+            if (category === '學琴') {
+                segmentBg.style.transform = 'translateX(0)';
+                btnPiano.classList.replace('text-[#8E8E93]', 'text-[#1C1C1E]');
+                btnPiano.classList.replace('font-medium', 'font-semibold');
+                btnTheory.classList.replace('text-[#1C1C1E]', 'text-[#8E8E93]');
+                btnTheory.classList.replace('font-semibold', 'font-medium');
+            } else {
+                segmentBg.style.transform = 'translateX(100%)';
+                btnTheory.classList.replace('text-[#8E8E93]', 'text-[#1C1C1E]');
+                btnTheory.classList.replace('font-medium', 'font-semibold');
+                btnPiano.classList.replace('text-[#1C1C1E]', 'text-[#8E8E93]');
+                btnPiano.classList.replace('font-semibold', 'font-medium');
+            }
+        }
+
+        // 清除金額輸入框
+        function clearInput() {
+            const amountInput = document.getElementById('amountInput');
+            amountInput.value = '';
+            document.getElementById('clearInputBtn').classList.add('hidden');
+            amountInput.focus();
+        }
+
+        // 新增學費記錄
+        function addRecord() {
+            const amountInput = document.getElementById('amountInput');
+            const noteInput = document.getElementById('noteInput');
+            const amount = parseFloat(amountInput.value);
+
+            // 驗證輸入金額
+            if (isNaN(amount) || amount <= 0) {
+                showToast('請輸入有效的學費金額', 'alert');
+                amountInput.focus();
+                return;
+            }
+
+            // 自動擷取精確的輸入日期與時間
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+
+            const formattedDate = `${year}年${month}月${day}日`;
+            const formattedTime = `${hours}:${minutes}`;
+
+            const newRecord = {
+                id: Date.now().toString(),
+                category: selectedCategory,
+                amount: amount,
+                note: noteInput.value.trim(),
+                date: formattedDate,
+                time: formattedTime,
+                timestamp: now.getTime()
+            };
+
+            // 插入到最前面（最新記錄在最頂）
+            records.unshift(newRecord);
+            saveRecords();
+            renderAll();
+
+            // 重置表單
+            amountInput.value = '';
+            noteInput.value = '';
+            document.getElementById('clearInputBtn').classList.add('hidden');
+            
+            // 顯示成功提示
+            showToast(`已記錄 ${selectedCategory} $${formatNumber(amount)}`, 'success');
+        }
+
+        // 設定列表篩選條件
+        function setFilter(filter) {
+            currentFilter = filter;
+            
+            // 更新篩選按鈕樣式
+            const filters = ['全部', '學琴', '學理'];
+            const ids = ['filterAll', 'filterPiano', 'filterTheory'];
+            
+            filters.forEach((f, idx) => {
+                const el = document.getElementById(ids[idx]);
+                if (f === filter) {
+                    el.className = 'px-2.5 py-1 rounded-md bg-white text-[#1C1C1E] shadow-xs transition-all';
+                } else {
+                    el.className = 'px-2.5 py-1 rounded-md text-[#8E8E93] transition-all';
+                }
+            });
+
+            renderList();
+        }
+
+        // 格式化數字（加上千分位逗號）
+        function formatNumber(num) {
+            return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        }
+
+        // 渲染統計數據與列表
+        function renderAll() {
+            updateStats();
+            renderList();
+        }
+
+        // 更新頂部統計卡片
+        function updateStats() {
+            let total = 0;
+            let piano = 0;
+            let theory = 0;
+
+            records.forEach(item => {
+                total += item.amount;
+                if (item.category === '學琴') piano += item.amount;
+                if (item.category === '學理') theory += item.amount;
+            });
+
+            document.getElementById('totalAmount').textContent = `$${formatNumber(total)}`;
+            document.getElementById('pianoTotal').textContent = `$${formatNumber(piano)}`;
+            document.getElementById('theoryTotal').textContent = `$${formatNumber(theory)}`;
+
+            // 顯示或隱藏「清除全部」按鈕
+            const clearAllBtn = document.getElementById('clearAllBtn');
+            if (records.length > 0) {
+                clearAllBtn.classList.remove('hidden');
+            } else {
+                clearAllBtn.classList.add('hidden');
+            }
+        }
+
+        // 渲染歷史記錄列表
+        function renderList() {
+            const listContainer = document.getElementById('recordsList');
+            const emptyState = document.getElementById('emptyState');
+
+            // 根據篩選條件過濾
+            const filteredRecords = records.filter(item => {
+                if (currentFilter === '全部') return true;
+                return item.category === currentFilter;
+            });
+
+            if (filteredRecords.length === 0) {
+                listContainer.innerHTML = '';
+                listContainer.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            listContainer.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+
+            listContainer.innerHTML = filteredRecords.map(item => {
+                const isPiano = item.category === '學琴';
+                const iconBg = isPiano ? 'bg-[#007AFF]/10 text-[#007AFF]' : 'bg-[#5856D6]/10 text-[#5856D6]';
+                const iconName = isPiano ? 'music' : 'book-open';
+
+                return `
+                    <div class="p-3.5 flex items-center justify-between hover:bg-gray-50/80 transition-colors animate-slide-in group">
+                        <div class="flex items-center space-x-3.5 min-w-0">
+                            <!-- 科目圖示 -->
+                            <div class="w-10 h-10 rounded-full ${iconBg} flex items-center justify-center shrink-0">
+                                <i data-lucide="${iconName}" class="w-5 h-5"></i>
+                            </div>
+                            <!-- 文字資訊 -->
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-semibold text-[15px] text-[#1C1C1E]">${item.category}</span>
+                                    ${item.note ? `<span class="text-xs bg-[#F2F2F7] text-[#8E8E93] px-2 py-0.5 rounded-md truncate max-w-[120px]">${escapeHTML(item.note)}</span>` : ''}
+                                </div>
+                                <div class="text-xs text-[#8E8E93] mt-0.5 flex items-center gap-1">
+                                    <span>${item.date}</span>
+                                    <span>•</span>
+                                    <span>${item.time}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 右側金額與刪除按鈕 -->
+                        <div class="flex items-center space-x-3 shrink-0 ml-2">
+                            <span class="font-bold text-base text-[#1C1C1E]">$${formatNumber(item.amount)}</span>
+                            <button onclick="confirmDelete('${item.id}')" aria-label="刪除記錄"
+                                class="text-[#C7C7CC] hover:text-[#FF3B30] active:text-[#FF3B30] p-1.5 rounded-full transition-colors">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // 重新渲染動態產生的 Lucide 圖示
+            lucide.createIcons();
+        }
+
+        // 防止 XSS 攻擊的文字轉義
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag]));
+        }
+
+        // 顯示 iOS 頂部浮動通知
+        let toastTimeout;
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+
+            toastMessage.textContent = message;
+            
+            if (type === 'alert') {
+                toastIcon.setAttribute('data-lucide', 'alert-circle');
+                toastIcon.className = 'w-4 h-4 text-[#FF9500]';
+            } else {
+                toastIcon.setAttribute('data-lucide', 'check-circle-2');
+                toastIcon.className = 'w-4 h-4 text-[#34C759]';
+            }
+            lucide.createIcons();
+
+            toast.classList.remove('opacity-0', '-translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', '-translate-y-2');
+            }, 2200);
+        }
+
+        // 彈窗控制：刪除單筆記錄
+        function confirmDelete(id) {
+            const modal = document.getElementById('confirmModal');
+            document.getElementById('modalTitle').textContent = '刪除記錄';
+            document.getElementById('modalDesc').textContent = '確定要刪除這筆學費記錄嗎？';
+            
+            const confirmBtn = document.getElementById('modalConfirmBtn');
+            confirmBtn.onclick = () => {
+                records = records.filter(item => item.id !== id);
+                saveRecords();
+                renderAll();
+                closeModal();
+                showToast('記錄已刪除', 'success');
+            };
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // 彈窗控制：清除全部記錄
+        function openClearModal() {
+            const modal = document.getElementById('confirmModal');
+            document.getElementById('modalTitle').textContent = '清除全部記錄';
+            document.getElementById('modalDesc').textContent = '確定要刪除所有學費記錄嗎？此動作無法復原。';
+            
+            const confirmBtn = document.getElementById('modalConfirmBtn');
+            confirmBtn.onclick = () => {
+                records = [];
+                saveRecords();
+                renderAll();
+                closeModal();
+                showToast('已清除所有記錄', 'success');
+            };
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // 關閉彈窗
+        function closeModal() {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+    </script>
+</body>
+</html>
