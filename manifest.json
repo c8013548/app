@@ -3,6 +3,7 @@
   "dir": "ltr",
   "display": "standalone",
   "name": "c8013548.github",
+  "start_url": "./index.html",
   "orientation": "any",
   "scope": "/",
   "short_name": "c8013548.github",
