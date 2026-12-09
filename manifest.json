@@ -1,14 +1,14 @@
 {
-  "background_color": "#ffffff",
+  "name": "學費記錄簿",
+  "short_name": "學費記錄簿",
+  "description": "學費記錄簿 - 記錄學琴與學理費用",
   "dir": "ltr",
   "display": "standalone",
-  "name": "c8013548.github",
-  "start_url": "./index.html",
   "orientation": "any",
-  "scope": "/",
-  "short_name": "c8013548.github",
-  "start_url": "https://c8013548.github.io/app/",
-  "theme_color": "#ffffff"
+  "scope": "/app/",
+  "start_url": "/app/index.html",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "512.png",
